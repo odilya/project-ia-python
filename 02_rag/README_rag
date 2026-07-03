@@ -1,0 +1,287 @@
+# 🔍 Niveau 2 — RAG (Retrieval-Augmented Generation)
+
+> Donner à un LLM la capacité de répondre à partir de ses propres documents
+
+---
+
+## 📖 Le problème que ça résout
+
+Un LLM ne connaît **que ce qu'il a appris à l'entraînement**. Il ne connaît pas :
+- Tes documents personnels ou d'entreprise
+- Les procédures internes spécifiques
+- Les infos après sa date de coupure
+
+```
+Toi : "Quelle commande pour créer une branche dans NOTRE projet ?"
+LLM seul : invente une réponse générique ❌
+LLM + RAG : répond en se basant sur TA documentation ✅
+```
+
+---
+
+## 🧠 Le principe en image
+
+```
+1. Tu as des documents (procédures, FAQ...)
+        ↓
+2. Tu les transformes en embeddings (vecteurs de sens)
+        ↓
+3. Question utilisateur → transformée en embedding aussi
+        ↓
+4. On calcule la similarité entre la question et chaque document
+        ↓
+5. On garde les documents les plus pertinents (top_k)
+        ↓
+6. On envoie [documents pertinents + question] → LLM
+        ↓
+7. Le LLM répond EN SE BASANT sur le contexte fourni ✅
+```
+
+---
+
+## 🔑 Concept clé — Les Embeddings
+
+Un **embedding** transforme du texte en une liste de nombres (vecteur) qui représente son **sens**.
+
+```
+"Le chat mange une souris"   →  [0.2, -0.5, 0.8, ...]
+"Le félin chasse un rongeur" →  [0.21, -0.48, 0.79, ...]
+                                   ↑ vecteurs très proches !
+                                   car le SENS est similaire
+```
+
+Ça permet de **chercher par sens**, pas juste par mot-clé exact.
+
+---
+
+## 🗂️ Structure du projet
+
+```
+project-ia/
+│
+├── venv/
+│
+├── 00_api_groq/
+│   ├── chat.py                    ← chatbot avec mémoire
+│   └── README_api_groq.md
+│
+├── 01_prompt_engineering/
+│   ├── chat-prompt.py             ← few-shot
+│   ├── cot.py                     ← chain-of-thought
+│   ├── structured.py              ← structured output
+│   └── README_prompt_engineering.md
+│
+├── 02_rag/
+│   ├── rag.py                     ← RAG exemple RH
+│   ├── rag_git.py                 ← RAG exemple Git
+│   └── README_rag.md
+```
+
+---
+
+## 🛠️ Stack technique
+
+- **Langage** : Python 3.9
+- **API LLM** : [Groq](https://console.groq.com) (gratuit)
+- **Modèle LLM** : `llama-3.3-70b-versatile`
+- **Embeddings** : `sentence-transformers` (gratuit, local, modèle `all-MiniLM-L6-v2`)
+- **Calcul** : `numpy`
+
+---
+
+## ⚙️ Installation
+
+```bash
+pip install groq sentence-transformers numpy
+```
+
+⚠️ Le téléchargement du modèle d'embeddings (`all-MiniLM-L6-v2`) prend 1-2 minutes la première fois.
+
+---
+
+## 💻 Code complet — rag_git.py
+
+```python
+from groq import Groq
+import numpy as np
+from sentence_transformers import SentenceTransformer
+
+client = Groq(api_key="gsk_REMPLACE_PAR_TA_CLÉ")
+model_embedding = SentenceTransformer('all-MiniLM-L6-v2')
+
+documents = [
+    "Pour créer un nouveau dépôt Git, utilise la commande 'git init' dans ton dossier de projet.",
+    "Pour ajouter des fichiers modifiés à la zone de staging, utilise 'git add .' pour tout ajouter, ou 'git add nom_fichier' pour un fichier précis.",
+    "Pour valider tes modifications avec un message, utilise 'git commit -m \"ton message\"'. Le message doit décrire clairement le changement effectué.",
+    "Pour envoyer tes commits vers le dépôt distant, utilise 'git push origin nom_de_branche'.",
+    "Pour créer une nouvelle branche, utilise 'git checkout -b nom_de_branche'. Cela crée la branche et bascule dessus directement.",
+    "En cas de conflit de fusion, Git affiche des marqueurs <<<<<<< dans le fichier concerné. Il faut éditer manuellement le fichier pour choisir quelle version garder, puis faire 'git add' et 'git commit'.",
+    "Pour annuler le dernier commit sans perdre les modifications, utilise 'git reset --soft HEAD~1'.",
+    "La convention de nommage des commits recommandée est : 'feat:' pour une nouvelle fonctionnalité, 'fix:' pour une correction de bug, 'docs:' pour la documentation.",
+]
+
+print("Création des embeddings...")
+embeddings_documents = model_embedding.encode(documents)
+
+def rechercher_documents_pertinents(question, top_k=2):
+    embeddings_question = model_embedding.encode([question])
+    similarites = np.dot(embeddings_documents, embeddings_question.T).flatten()
+    indices_top = np.argsort(similarites)[::-1][:top_k]
+    return [documents[i] for i in indices_top]
+
+print("\nChatbot Git prêt ! Tape 'quitter' pour arrêter.\n")
+
+while True:
+    question = input("Toi : ")
+
+    if question.lower() == "quitter":
+        break
+
+    documents_pertinents = rechercher_documents_pertinents(question)
+    print(f"\n🔍 Documents trouvés : {documents_pertinents}\n")
+
+    contexte = "\n".join(documents_pertinents)
+
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[
+            {
+                "role": "system",
+                "content": """
+Tu es une assistante technique experte en Git et déploiement.
+
+COMPORTEMENT :
+- Tu réponds UNIQUEMENT en te basant sur le contexte fourni
+- Tu donnes toujours la commande Git exacte si elle existe dans le contexte
+- Tu réponds en français, de manière claire et directe
+
+FORMAT DE RÉPONSE :
+- Explication courte
+- La commande Git entre backticks si pertinente
+
+LIMITE :
+- Si l'information n'est pas dans le contexte fourni, dis clairement
+  "Je n'ai pas cette information dans ma base de connaissance"
+- Tu ne dois jamais inventer une commande qui n'est pas dans le contexte
+"""
+            },
+            {
+                "role": "user",
+                "content": f"""
+Contexte :
+{contexte}
+
+Question : {question}
+"""
+            }
+        ]
+    )
+
+    print(f"IA : {response.choices[0].message.content}\n")
+```
+
+---
+
+## 🔍 Décortiquons la fonction clé
+
+### `rechercher_documents_pertinents()`
+
+```python
+embeddings_question = model_embedding.encode([question])
+```
+On transforme la question en embedding, comme on l'a fait pour les documents.
+
+```python
+similarites = np.dot(embeddings_documents, embeddings_question.T).flatten()
+```
+- `np.dot()` calcule la **proximité de sens** entre la question et chaque document (produit scalaire — plus le nombre est grand, plus c'est proche)
+- `.T` (transpose) — règle technique d'algèbre linéaire pour que les dimensions des tableaux correspondent
+- `.flatten()` — aplatit le résultat en liste simple 1D
+
+```python
+indices_top = np.argsort(similarites)[::-1][:top_k]
+```
+- `np.argsort()` — trie les **index** (pas les valeurs) du plus petit au plus grand
+- `[::-1]` — inverse l'ordre (on veut le plus pertinent en premier)
+- `[:top_k]` — garde seulement les N premiers résultats
+
+```python
+return [documents[i] for i in indices_top]
+```
+Retourne le texte des documents correspondant aux meilleurs index.
+
+---
+
+## ⚙️ Le paramètre `top_k`
+
+```
+top_k = 1   →  1 document le plus pertinent seulement
+               risque de rater une info si la question touche 2 sujets
+
+top_k = 2-3 →  bon compromis pour une petite base (5-10 documents)
+
+top_k trop grand →  pollue le contexte avec des documents non pertinents
+                     coûte plus de tokens
+```
+
+C'est un **hyperparamètre** — un réglage à tester et ajuster selon les résultats observés.
+
+---
+
+## 🎯 La règle d'or du System Prompt en RAG
+
+```
+"Tu réponds UNIQUEMENT en te basant sur le contexte fourni"
+```
+
+Cette ligne est **essentielle**. Sans elle, le LLM peut répondre avec ses connaissances générales au lieu de se limiter aux documents fournis — ce qui casse tout l'intérêt du RAG (et peut créer des réponses fausses non vérifiées : on appelle ça une **hallucination**).
+
+---
+
+## 📊 Structure d'un bon System Prompt RAG
+
+| Partie | Rôle | Exemple |
+|---|---|---|
+| QUI | Le rôle de l'IA | "Tu es une assistante technique experte en Git" |
+| COMPORTEMENT | Comment elle utilise le contexte | "Tu réponds UNIQUEMENT en te basant sur le contexte" |
+| FORMAT | Comment structurer la réponse | "Commande Git entre backticks" |
+| LIMITE | Ce qu'elle ne doit pas faire | "Si l'info n'est pas dans le contexte, dis-le clairement" |
+
+---
+
+## 🧪 Tests effectués
+
+```
+✅ Question dans le contexte → réponse précise basée sur les documents
+✅ Question hors contexte → le LLM dit qu'il ne sait pas (pas d'hallucination)
+✅ Vérification visuelle des documents sélectionnés via le print() de debug
+```
+
+---
+
+## 💡 Ce qu'il faut retenir
+
+> Le RAG = **Recherche** (trouver les bons documents) + **Génération** (le LLM rédige la réponse à partir de ce contexte)
+
+```
+Embeddings        → transformer le texte en nombres représentant le sens
+Similarité (dot)  → mesurer la proximité de sens entre deux textes
+top_k             → choisir combien de documents on garde
+System prompt     → forcer le LLM à se limiter au contexte fourni
+```
+
+Les lignes de calcul matriciel (`np.dot`, `argsort`, `.T`, `.flatten()`) sont du code standard qu'on adapte/copie d'un projet à l'autre — ce qui compte c'est de comprendre **le but** de chaque étape, pas de le retenir par cœur.
+
+---
+
+## 📅 Prochaines étapes — Niveau 3
+
+- [ ] **RAG avec vraie base vectorielle** (Chroma, Pinecone) au lieu d'un calcul manuel
+- [ ] **RAG sur de vrais documents** (PDF, fichiers texte) au lieu de listes codées en dur
+- [ ] **LangChain / LangGraph** — orchestration LLM simplifiée
+- [ ] **Agents IA** — LLM + outils + mémoire + boucle de décision
+- [ ] **MCP (Model Context Protocol)**
+
+---
+
+*Niveau 2 complété ✅ — AI Engineering Roadmap* 🚀

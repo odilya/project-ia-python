@@ -1,0 +1,178 @@
+# 🤖 Mon Premier Chatbot IA — Project IA
+
+> Premier projet d'apprentissage en AI Engineering — Niveau 1
+
+---
+
+## 📖 Description
+
+Un chatbot conversationnel avec mémoire, construit en Python, qui appelle un LLM (Large Language Model) via l'API Groq. Ce projet constitue la base fondamentale de tout système IA.
+
+---
+
+## 🧠 Concepts appris
+
+| Concept | Description |
+|---|---|
+| **LLM** | Modèle de langage entraîné sur des milliards de textes qui prédit le texte suivant |
+| **Token** | Unité de lecture d'un LLM (morceau de mot). Chaque modèle a une limite de tokens par requête |
+| **Temperature** | Paramètre (0 à 1) qui contrôle la créativité du modèle |
+| **Roles** | `system` (instructions), `user` (question), `assistant` (réponse) |
+| **Mémoire** | Simulée en renvoyant tout l'historique de conversation à chaque appel |
+| **venv** | Environnement virtuel Python pour isoler les librairies d'un projet |
+
+---
+
+## 🛠️ Stack technique
+
+- **Langage** : Python 3.9
+- **API** : [Groq](https://console.groq.com) (gratuit)
+- **Modèle** : `llama-3.3-70b-versatile`
+- **Librairie** : `groq`
+
+---
+
+## 📁 Structure du projet
+
+```
+project-ia/
+│
+├── venv/
+│
+├── 00_api_groq/
+│   ├── chat.py                    ← chatbot avec mémoire
+│   └── README_api_groq.md
+│
+├── 01_prompt_engineering/
+│   ├── chat-prompt.py             ← few-shot
+│   ├── cot.py                     ← chain-of-thought
+│   ├── structured.py              ← structured output
+│   └── README_prompt_engineering.md
+│
+├── 02_rag/
+│   ├── rag.py                     ← RAG exemple RH
+│   ├── rag_git.py                 ← RAG exemple Git
+│   └── README_rag.md
+```
+
+---
+
+## ⚙️ Installation
+
+### 1. Cloner / créer le dossier
+```bash
+mkdir project-ia
+cd project-ia
+```
+
+### 2. Créer l'environnement virtuel
+```bash
+python3 -m venv venv
+source venv/bin/activate    # Mac/Linux
+```
+
+### 3. Installer les dépendances
+```bash
+pip install groq
+```
+
+### 4. Configurer la clé API
+- Créer un compte gratuit sur [console.groq.com](https://console.groq.com)
+- Générer une clé API (commence par `gsk_...`)
+- Remplacer `gsk_REMPLACE_PAR_TA_CLÉ` dans `chat.py`
+
+---
+
+## 🚀 Lancer le chatbot
+
+```bash
+source venv/bin/activate
+python3 chat.py
+```
+
+Tape `quitter` pour arrêter.
+
+---
+
+## 💻 Code complet — chat.py
+
+```python
+from groq import Groq
+
+client = Groq(api_key="gsk_REMPLACE_PAR_TA_CLÉ")
+
+# Mémoire de la conversation
+historique = [
+    {
+        "role": "system",
+        "content": "Tu es une assistante experte en Python. Tu réponds toujours en français."
+    }
+]
+
+print("Chatbot prêt ! Tape 'quitter' pour arrêter.\n")
+
+while True:
+
+    question = input("Toi : ")
+
+    if question.lower() == "quitter":
+        print("Au revoir !")
+        break
+
+    # Ajout de la question à l'historique
+    historique.append({
+        "role": "user",
+        "content": question
+    })
+
+    # Appel à l'API LLM avec tout l'historique
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=historique
+    )
+
+    reponse = response.choices[0].message.content
+
+    # Ajout de la réponse à l'historique (mémoire !)
+    historique.append({
+        "role": "assistant",
+        "content": reponse
+    })
+
+    print(f"\nIA : {reponse}\n")
+```
+
+---
+
+## 🔍 Comment fonctionne la mémoire ?
+
+À chaque tour de conversation, **tout l'historique est renvoyé** au LLM :
+
+```
+Tour 1 → [system, user1]
+Tour 2 → [system, user1, assistant1, user2]
+Tour 3 → [system, user1, assistant1, user2, assistant2, user3]
+```
+
+Le LLM n'a pas de mémoire intrinsèque — c'est notre code qui la simule.
+
+---
+
+## ⚠️ Limites
+
+- **Quota gratuit Groq** : ~500 000 tokens/jour (largement suffisant pour apprendre)
+- **Contexte modèle** : max 32 000 tokens par conversation
+- **Mémoire en RAM** : l'historique est perdu quand on quitte le programme
+
+---
+
+## 📅 Prochaines étapes
+
+- [ ] Prompt Engineering avancé (Few-shot, Chain-of-Thought, Structured Output)
+- [ ] RAG (Retrieval-Augmented Generation)
+- [ ] Agents IA avec LangGraph
+- [ ] MCP (Model Context Protocol)
+
+---
+
+*Projet réalisé dans le cadre d'un apprentissage autodidacte en AI Engineering* 🚀

@@ -1,0 +1,6 @@
+venv/
+.env
+__pycache__/
+*.pyc
+03_agents/exercice.py
+03_agents/recap_exo_python.md

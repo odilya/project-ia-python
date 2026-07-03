@@ -1,0 +1,270 @@
+# 🧠 Niveau 1 — Prompt Engineering Avancé
+
+> Techniques de prompt engineering appliquées avec Python et l'API Groq
+
+---
+
+## 📖 Ce que j'ai appris
+
+Le prompt engineering c'est **savoir écrire le bon texte** pour obtenir le meilleur résultat d'un LLM. Ce n'est pas du code complexe — c'est de la rédaction précise dans le `content` des messages.
+
+---
+
+## 🗂️ Structure du projet
+
+```
+project-ia/
+│
+├── venv/
+│
+├── 00_api_groq/
+│   ├── chat.py                    ← chatbot avec mémoire
+│   └── README_api_groq.md
+│
+├── 01_prompt_engineering/
+│   ├── chat-prompt.py             ← few-shot
+│   ├── cot.py                     ← chain-of-thought
+│   ├── structured.py              ← structured output
+│   └── README_prompt_engineering.md
+│
+├── 02_rag/
+│   ├── rag.py                     ← RAG exemple RH
+│   ├── rag_git.py                 ← RAG exemple Git
+│   └── README_rag.md
+```
+
+---
+
+## 🛠️ Stack technique
+
+- **Langage** : Python 3.9
+- **API** : [Groq](https://console.groq.com) (gratuit)
+- **Modèle** : `llama-3.3-70b-versatile`
+- **Librairies** : `groq`, `json`
+
+---
+
+## ⚙️ Installation
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install groq
+```
+
+---
+
+## 🔑 Les 4 techniques de Prompt Engineering
+
+---
+
+### 1. System Prompt Puissant
+
+Définir le comportement permanent du LLM avec précision.
+
+**Basique :**
+```python
+"Tu es une assistante Python."
+```
+
+**Avancé :**
+```python
+"""
+Tu es une assistante experte en Python avec 10 ans d'expérience.
+
+COMPORTEMENT :
+- Tu réponds toujours en français
+- Tu es pédagogue et claire
+- Tu donnes toujours un exemple de code concret
+- Tu fais des réponses courtes et précises
+
+FORMAT DE RÉPONSE :
+- Explication en 2-3 lignes maximum
+- Toujours un exemple de code
+- Une astuce pro à la fin
+
+CE QUE TU NE FAIS PAS :
+- Tu ne réponds pas aux questions hors Python
+- Tu ne donnes pas de réponses trop longues
+"""
+```
+
+**Règle :** Plus tu es précise, meilleur est le résultat.
+
+---
+
+### 2. Few-shot
+
+Donner des **exemples** au LLM pour qu'il comprenne exactement le format attendu.
+
+```python
+messages=[
+    {
+        "role": "system",
+        "content": "Tu es une experte code review Python. Tu réponds en français."
+    },
+    {
+        "role": "user",
+        "content": """
+Voici des exemples d'analyse de code :
+
+Exemple 1 :
+Code : def addition(a, b): return a + b
+Analyse : ✅ BON — fonction claire, nommage correct, fait une seule chose
+
+Exemple 2 :
+Code : def f(x,y,z): return x*y+z/x-y
+Analyse : ❌ MAUVAIS — nom de fonction incompréhensible, pas d'espaces, logique confuse
+
+Exemple 3 :
+Code : liste = []; liste.append(1); liste.append(2)
+Analyse : ⚠️ MOYEN — fonctionne mais peut s'écrire liste = [1, 2] directement
+
+Maintenant analyse ce code en suivant exactement le même format :
+Code : def calculer(a, b): return a / b
+"""
+    }
+]
+```
+
+**Pourquoi ça marche ?** Le LLM a été entraîné sur des milliards de textes. Tu ne lui apprends rien de nouveau, tu lui rappelles un format qu'il connaît déjà.
+
+**Règle :** Sans exemples → format aléatoire. Avec exemples → format exact.
+
+---
+
+### 3. Chain-of-Thought (CoT)
+
+Forcer le LLM à **raisonner étape par étape** avant de conclure.
+
+```python
+# SANS CoT → question directe
+"Est-ce que ce code a un bug ?"
+# → Réponse rapide, parfois incomplète
+
+# AVEC CoT → raisonnement forcé
+"""
+Analyse ce code pour trouver des bugs.
+
+Suis ces étapes dans ta réponse :
+1. Lis le code ligne par ligne et explique ce que chaque ligne fait
+2. Identifie les cas limites possibles
+3. Conclus s'il y a un bug ou non et pourquoi
+"""
+# → Raisonnement profond, trouve plus de bugs
+```
+
+**Résultat observé sur le même code :**
+- Sans CoT → trouve 1 bug (division par zéro)
+- Avec CoT → trouve 3 bugs (division par zéro, TypeError, liste None)
+
+**Règle :** Utiliser CoT pour les tâches complexes qui nécessitent de la réflexion.
+
+---
+
+### 4. Structured Output
+
+Forcer le LLM à répondre en **JSON** exploitable directement dans le code.
+
+```python
+import json
+from groq import Groq
+
+client = Groq(api_key="gsk_REMPLACE_PAR_TA_CLÉ")
+
+response = client.chat.completions.create(
+    model="llama-3.3-70b-versatile",
+    messages=[
+        {
+            "role": "system",
+            "content": """Tu es une experte Python.
+Tu réponds UNIQUEMENT en JSON valide.
+Aucun texte avant ou après le JSON.
+Aucun ```json ou ```.
+Juste le JSON brut."""
+        },
+        {
+            "role": "user",
+            "content": f"""
+Analyse ce code et réponds avec ce format JSON exactement :
+
+{{
+  "a_un_bug": true ou false,
+  "nombre_de_bugs": nombre,
+  "bugs": [
+    {{
+      "ligne": numéro de ligne,
+      "type": "type d'erreur",
+      "description": "explication courte",
+      "correction": "code corrigé"
+    }}
+  ],
+  "qualite_code": "bon / moyen / mauvais",
+  "conseil": "un conseil pro"
+}}
+
+Code à analyser :
+{code_a_analyser}
+"""
+        }
+    ]
+)
+
+# Convertir en dict Python
+resultat = json.loads(response.choices[0].message.content)
+
+# Naviguer dans la réponse comme un dict classique
+print(resultat["a_un_bug"])        # → True
+print(resultat["qualite_code"])    # → "moyen"
+print(resultat["bugs"][0]["type"]) # → "ZeroDivisionError"
+```
+
+**Pourquoi c'est puissant ?**
+```python
+# Tu peux automatiser sur 100 fichiers !
+for fichier in mes_fichiers:
+    resultat = analyser(fichier)
+    if resultat["a_un_bug"]:
+        envoyer_alerte(fichier, resultat["bugs"])
+```
+
+**Règle :** Dès que tu veux exploiter la réponse dans ton code → Structured Output.
+
+---
+
+## 📊 Quand utiliser quelle technique ?
+
+| Situation | Technique |
+|---|---|
+| Tu veux contrôler le ton et le format global | System prompt avancé |
+| Tu veux un format de réponse précis | Few-shot |
+| La tâche est complexe et nécessite de la réflexion | Chain-of-Thought |
+| Tu veux exploiter la réponse dans ton code | Structured Output |
+| Tâche très complexe | Combiner plusieurs techniques |
+
+---
+
+## 💡 La règle d'or
+
+> Le prompt engineering c'est uniquement du **texte bien rédigé** dans le `content`.
+> Pas de code complexe — juste de la rédaction précise.
+
+```
+System prompt    → QUI est le LLM et COMMENT il se comporte
+Few-shot         → QUOI comme format de réponse (par l'exemple)
+Chain-of-Thought → COMMENT raisonner (étape par étape)
+Structured Output→ QUEL format de données (JSON exploitable)
+```
+
+---
+
+## 📅 Prochaines étapes — Niveau 2
+
+- [ ] **RAG** (Retrieval-Augmented Generation) — connecter le LLM à ses propres données
+- [ ] **Bases vectorielles** — stocker et rechercher de la connaissance
+- [ ] **LangChain / LlamaIndex** — orchestration LLM
+- [ ] **Agents IA** — LLM + outils + mémoire + boucle de décision
+
+---
+
+*Niveau 1 complété ✅ — AI Engineering Roadmap* 🚀
