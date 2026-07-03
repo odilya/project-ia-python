@@ -282,6 +282,3 @@ Les lignes de calcul matriciel (`np.dot`, `argsort`, `.T`, `.flatten()`) sont du
 - [ ] **Agents IA** — LLM + outils + mémoire + boucle de décision
 - [ ] **MCP (Model Context Protocol)**
 
----
-
-*Niveau 2 complété ✅ — AI Engineering Roadmap* 🚀
