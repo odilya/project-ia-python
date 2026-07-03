@@ -1,6 +1,6 @@
 # 🤖 Project IA — Parcours d'apprentissage AI Engineering
 
-> Apprentissage autodidacte et pratique pour devenir développeuse IA, à travers la construction d'outils concrets avec Python et l'API Groq (gratuite).
+> Apprentissage autodidacte et pratique IA, à travers la construction d'outils concrets avec Python et l'API Groq.
 
 ---
 
@@ -121,4 +121,4 @@ Créer un compte gratuit sur [console.groq.com](https://console.groq.com), gén�
 
 ---
 
-*Parcours en cours — AI Engineering Roadmap* 🚀
+*Parcours en cours — AI Engineering Roadmap* 
